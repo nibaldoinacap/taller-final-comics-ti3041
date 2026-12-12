@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Catálogo | Tienda de cómics{% endblock %}
+
+{% block content %}
+<main>
+    <h1>Catálogo de cómics</h1>
+    <section>
+        {% for comic in comics %}
+            <article>
+                <a href="{% url 'tienda:detalle_comic' comic.id %}">
+                    <img src="{{ comic.portada.url }}" alt="Portada de {{ comic.titulo }}">
+                    <h2>{{ comic.titulo }}</h2>
+                </a>
+                <p>Editorial: {{ comic.editorial.nombre }}</p>
+                <p>Precio: ${{ comic.precio }}</p>
+                {% if comic.disponible %}
+                    <p>Disponible ({{ comic.stock }} en stock)</p>
+                {% else %}
+                    <p>Agotado</p>
+                {% endif %}
+            </article>
+        {% empty %}
+            <p>No hay cómics en el catálogo.</p>
+        {% endfor %}
+    </section>
+</main>
+{% endblock %}

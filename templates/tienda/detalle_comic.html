@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}{{ comic.titulo }} | Tienda de cómics{% endblock %}
+
+{% block content %}
+<main>
+    <article>
+        <img src="{{ comic.portada.url }}" alt="Portada de {{ comic.titulo }}">
+        <h1>{{ comic.titulo }}</h1>
+        <p>Editorial: {{ comic.editorial.nombre }}</p>
+        <p>{{ comic.descripcion }}</p>
+        <p>Precio: ${{ comic.precio }}</p>
+        {% if comic.disponible %}
+            <p>Disponible ({{ comic.stock }} en stock)</p>
+            <a href="{% url 'tienda:reservar_comic' comic.id %}">Reservar</a>
+        {% else %}
+            <p>Agotado</p>
+        {% endif %}
+    </article>
+</main>
+{% endblock %}
