@@ -1,4 +1,8 @@
 from django.urls import path
 
+from .views import registro_usuario
+
 app_name = "tienda"
-urlpatterns = []
+urlpatterns = [
+    path("registro/", registro_usuario, name="registro"),
+]
