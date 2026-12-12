@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Reservar {{ comic.titulo }}{% endblock %}
+
+{% block content %}
+<main>
+    <h1>Reservar {{ comic.titulo }}</h1>
+    <p>Cuenta: {{ request.user.first_name|default:request.user.username }}</p>
+    <p>Correo: {{ request.user.email }}</p>
+    <p>Stock disponible: {{ comic.stock }}</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Confirmar reserva</button>
+    </form>
+    <a href="{% url 'tienda:detalle_comic' comic.id %}">Volver al cómic</a>
+</main>
+{% endblock %}

@@ -11,6 +11,7 @@
             <a href="/">Catálogo</a>
             {% if user.is_authenticated %}
                 <span>Hola, {{ user.first_name|default:user.username }}</span>
+                <a href="{% url 'tienda:mis_reservas' %}">Mis reservas</a>
                 <form action="{% url 'tienda:logout' %}" method="post">
                     {% csrf_token %}
                     <button type="submit">Salir</button>

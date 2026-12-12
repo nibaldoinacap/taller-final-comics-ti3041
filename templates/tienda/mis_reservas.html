@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}Mis reservas{% endblock %}
+
+{% block content %}
+<main>
+    <h1>Mis reservas</h1>
+    {% for reserva in reservas %}
+        <article>
+            <h2>{{ reserva.comic.titulo }}</h2>
+            <p>Fecha: {{ reserva.creada_en }}</p>
+            <p>Cantidad: {{ reserva.cantidad }}</p>
+            <p>Total: ${{ reserva.total }}</p>
+            <a href="{% url 'tienda:comprobante' reserva.codigo %}">Ver comprobante</a>
+        </article>
+    {% empty %}
+        <p>Aún no tienes reservas.</p>
+    {% endfor %}
+</main>
+{% endblock %}

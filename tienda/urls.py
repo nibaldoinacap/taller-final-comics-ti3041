@@ -1,7 +1,14 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from .views import detalle_comic, lista_comics, registro_usuario, reservar_comic
+from .views import (
+    comprobante,
+    detalle_comic,
+    lista_comics,
+    mis_reservas,
+    registro_usuario,
+    reservar_comic,
+)
 
 app_name = "tienda"
 urlpatterns = [
@@ -19,4 +26,6 @@ urlpatterns = [
         reservar_comic,
         name="reservar_comic",
     ),
+    path("mis-reservas/", mis_reservas, name="mis_reservas"),
+    path("comprobantes/<uuid:codigo>/", comprobante, name="comprobante"),
 ]

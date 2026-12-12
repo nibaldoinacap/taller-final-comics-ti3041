@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Comprobante de reserva{% endblock %}
+
+{% block content %}
+<main>
+    <h1>Comprobante de reserva</h1>
+    <dl>
+        <dt>Código</dt><dd>{{ reserva.codigo }}</dd>
+        <dt>Cómic</dt><dd>{{ reserva.comic.titulo }}</dd>
+        <dt>Nombre</dt><dd>{{ reserva.usuario.first_name|default:reserva.usuario.username }}</dd>
+        <dt>Correo</dt><dd>{{ reserva.usuario.email }}</dd>
+        <dt>RUT</dt><dd>{{ reserva.rut }}</dd>
+        <dt>Cantidad</dt><dd>{{ reserva.cantidad }}</dd>
+        <dt>Precio unitario</dt><dd>${{ reserva.precio_unitario }}</dd>
+        <dt>Total</dt><dd>${{ reserva.total }}</dd>
+        <dt>Fecha</dt><dd>{{ reserva.creada_en }}</dd>
+    </dl>
+    <a href="{% url 'tienda:mis_reservas' %}">Volver a Mis reservas</a>
+</main>
+{% endblock %}

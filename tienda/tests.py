@@ -1,11 +1,14 @@
+from datetime import timedelta
+from decimal import Decimal
 from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
-from .forms import RegistroUsuarioForm
-from .models import Comic, Editorial
+from .forms import RegistroUsuarioForm, ReservaForm
+from .models import Comic, Editorial, Reserva
 
 
 class RegistroUsuarioFormTests(TestCase):
@@ -223,9 +226,11 @@ class CatalogoComicViewTests(TestCase):
             reverse("tienda:detalle_comic", args=[self.comic.pk]),
         )
 
-    def test_authenticated_reservation_gate_shows_placeholder_without_a_form(self):
+    def test_authenticated_user_gets_reservation_form_with_account_details(self):
         user = get_user_model().objects.create_user(
             username="comicfan",
+            first_name="Alex",
+            email="alex@example.com",
             password="Strong-comic-password-2026!",
         )
         self.client.force_login(user)
@@ -235,5 +240,160 @@ class CatalogoComicViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "El formulario de reserva estará disponible")
-        self.assertNotContains(response, "Confirmar reserva")
+        self.assertContains(response, "alex@example.com")
+        self.assertContains(response, 'name="rut"')
+        self.assertContains(response, 'name="cantidad"')
+        self.assertNotContains(response, 'name="email"')
+        self.assertNotContains(response, 'name="first_name"')
+
+
+class ReservaFormTests(TestCase):
+    def test_only_asks_for_rut_and_quantity(self):
+        form = ReservaForm()
+
+        self.assertEqual(list(form.fields), ["rut", "cantidad"])
+
+    def test_rejects_invalid_rut_and_quantity(self):
+        form = ReservaForm(data={"rut": "11111111-2", "cantidad": 4})
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("rut", form.errors)
+        self.assertIn("cantidad", form.errors)
+
+
+class ReservaFlowTests(TestCase):
+    def setUp(self):
+        editorial = Editorial.objects.create(nombre="Editorial de prueba")
+        self.comic = Comic.objects.create(
+            editorial=editorial,
+            titulo="Cómic reservado",
+            precio="5000.00",
+            portada="comics/covers/reservado.jpg",
+            stock=2,
+        )
+        self.user = get_user_model().objects.create_user(
+            username="comicfan",
+            first_name="Alex",
+            email="alex@example.com",
+            password="Strong-comic-password-2026!",
+        )
+
+    def test_reservation_uses_authenticated_account_and_decrements_stock(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("tienda:reservar_comic", args=[self.comic.pk]),
+            {"rut": "11.111.111-1", "cantidad": 1},
+        )
+
+        reserva = Reserva.objects.get()
+        self.assertRedirects(
+            response,
+            reverse("tienda:comprobante", args=[reserva.codigo]),
+        )
+        self.assertEqual(reserva.usuario, self.user)
+        self.assertEqual(reserva.rut, "11111111-1")
+        self.assertEqual(reserva.cantidad, 1)
+        self.assertEqual(reserva.precio_unitario, Decimal("5000.00"))
+        self.comic.refresh_from_db()
+        self.assertEqual(self.comic.stock, 1)
+
+    def test_insufficient_stock_does_not_create_reservation_or_decrement(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("tienda:reservar_comic", args=[self.comic.pk]),
+            {"rut": "11111111-1", "cantidad": 3},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "No hay stock suficiente")
+        self.assertFalse(Reserva.objects.exists())
+        self.comic.refresh_from_db()
+        self.assertEqual(self.comic.stock, 2)
+
+    def test_my_reservations_are_owned_and_ordered_newest_first(self):
+        other_user = get_user_model().objects.create_user(
+            username="other",
+            password="Another-strong-password-2026!",
+        )
+        older = Reserva.objects.create(
+            usuario=self.user,
+            comic=self.comic,
+            rut="11111111-1",
+            cantidad=1,
+            precio_unitario=self.comic.precio,
+        )
+        newer = Reserva.objects.create(
+            usuario=self.user,
+            comic=self.comic,
+            rut="11111111-1",
+            cantidad=1,
+            precio_unitario=self.comic.precio,
+        )
+        Reserva.objects.create(
+            usuario=other_user,
+            comic=self.comic,
+            rut="11111111-1",
+            cantidad=1,
+            precio_unitario=self.comic.precio,
+        )
+        Reserva.objects.filter(pk=older.pk).update(
+            creada_en=timezone.now() - timedelta(days=1)
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("tienda:mis_reservas"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            list(response.context["reservas"].values_list("pk", flat=True)),
+            [newer.pk, older.pk],
+        )
+
+    def test_owner_can_view_receipt_with_account_details(self):
+        reserva = Reserva.objects.create(
+            usuario=self.user,
+            comic=self.comic,
+            rut="11111111-1",
+            cantidad=1,
+            precio_unitario=self.comic.precio,
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("tienda:comprobante", args=[reserva.codigo])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Alex")
+        self.assertContains(response, "alex@example.com")
+
+    def test_other_account_gets_404_for_receipt(self):
+        reserva = Reserva.objects.create(
+            usuario=self.user,
+            comic=self.comic,
+            rut="11111111-1",
+            cantidad=1,
+            precio_unitario=self.comic.precio,
+        )
+        other_user = get_user_model().objects.create_user(
+            username="other",
+            password="Another-strong-password-2026!",
+        )
+        self.client.force_login(other_user)
+
+        response = self.client.get(
+            reverse("tienda:comprobante", args=[reserva.codigo])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_anonymous_user_is_sent_to_login_for_my_reservations(self):
+        response = self.client.get(reverse("tienda:mis_reservas"))
+
+        self.assertRedirects(
+            response,
+            f"{reverse('tienda:login')}?next={reverse('tienda:mis_reservas')}",
+            fetch_redirect_response=False,
+        )
